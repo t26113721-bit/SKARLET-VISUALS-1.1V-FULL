@@ -24,20 +24,32 @@ jobs:
         with:
           gradle-version: '8.11'
 
-      - name: Find project and build
+      - name: Extract source ZIP if needed
+        shell: bash
+        run: |
+          mkdir -p extracted
+          while IFS= read -r archive; do
+            echo "Extracting: $archive"
+            unzip -oq "$archive" -d extracted
+          done < <(find . -maxdepth 3 -type f -name '*.zip' \
+            -not -path './extracted/*')
+
+      - name: Find and build project
         shell: bash
         run: |
           PROJECT_FILE=$(find . -type f \
             \( -name settings.gradle -o -name settings.gradle.kts \) \
-            -not -path '*/.gradle/*' | head -n 1)
+            -not -path '*/.gradle/*' \
+            -not -path '*/build/*' | head -n 1)
 
           if [ -z "$PROJECT_FILE" ]; then
-            echo "Gradle project not found!"
+            echo "ERROR: Gradle project not found!"
+            find . -maxdepth 4 -type f
             exit 1
           fi
 
           PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "Found project: $PROJECT_DIR"
+          echo "Building: $PROJECT_DIR"
 
           gradle -p "$PROJECT_DIR" clean build
 
