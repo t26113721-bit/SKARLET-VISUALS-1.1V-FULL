@@ -1,5 +1,5 @@
 
-name: Build SKARLET VISUALS 1.3V
+name: Build SKARLET-VISUALS-1.1V-FULL
 
 on:
   push:
@@ -24,24 +24,27 @@ jobs:
         with:
           gradle-version: '8.11'
 
-      - name: Build with retry
+      - name: Find project and build
         shell: bash
         run: |
-          for attempt in 1 2 3; do
-            if gradle -p source/SKARLET-CLIENT build; then
-              exit 0
-            fi
-            if [ "$attempt" -lt 3 ]; then
-              echo "Build failed. Retrying..."
-              sleep $((attempt * 30))
-            fi
-          done
-          exit 1
+          PROJECT_FILE=$(find . -type f \
+            \( -name settings.gradle -o -name settings.gradle.kts \) \
+            -not -path '*/.gradle/*' | head -n 1)
+
+          if [ -z "$PROJECT_FILE" ]; then
+            echo "Gradle project not found!"
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$PROJECT_FILE")
+          echo "Found project: $PROJECT_DIR"
+
+          gradle -p "$PROJECT_DIR" clean build
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
         with:
-          name: SKARLET-VISUALS-1.3V
-          path: source/SKARLET-CLIENT/build/libs/*.jar
+          name: SKARLET-VISUALS-1.1V-FULL
+          path: '**/build/libs/*.jar'
           if-no-files-found: error
           
