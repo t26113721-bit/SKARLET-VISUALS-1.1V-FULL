@@ -24,34 +24,33 @@ jobs:
         with:
           gradle-version: '8.11'
 
-      - name: Extract source ZIP if needed
-        shell: bash
+      - name: Extract source
         run: |
           mkdir -p extracted
-          while IFS= read -r archive; do
-            echo "Extracting: $archive"
-            unzip -oq "$archive" -d extracted
-          done < <(find . -maxdepth 3 -type f -name '*.zip' \
-            -not -path './extracted/*')
+          find . -maxdepth 3 -name '*.zip' -exec unzip -oq {} -d extracted \;
 
-      - name: Find and build project
+      - name: Find project
+        id: project
         shell: bash
         run: |
-          PROJECT_FILE=$(find . -type f \
-            \( -name settings.gradle -o -name settings.gradle.kts \) \
-            -not -path '*/.gradle/*' \
-            -not -path '*/build/*' | head -n 1)
+          FILE=$(find . -type f -name settings.gradle \
+            -not -path '*/.gradle/*' | head -n 1)
 
-          if [ -z "$PROJECT_FILE" ]; then
-            echo "ERROR: Gradle project not found!"
-            find . -maxdepth 4 -type f
+          if [ -z "$FILE" ]; then
+            echo "Gradle project not found!"
             exit 1
           fi
 
-          PROJECT_DIR=$(dirname "$PROJECT_FILE")
-          echo "Building: $PROJECT_DIR"
+          echo "dir=$(dirname "$FILE")" >> "$GITHUB_OUTPUT"
 
-          gradle -p "$PROJECT_DIR" clean build
+      - name: Fix Fabric Loom repositories
+        run: |
+          sed -i 's/FAIL_ON_PROJECT_REPOS/PREFER_PROJECT/g' \
+            "${{ steps.project.outputs.dir }}/settings.gradle"
+
+      - name: Build
+        run: |
+          gradle -p "${{ steps.project.outputs.dir }}" clean build
 
       - name: Upload JAR
         uses: actions/upload-artifact@v4
